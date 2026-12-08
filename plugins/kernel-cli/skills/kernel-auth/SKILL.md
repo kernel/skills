@@ -1,6 +1,6 @@
 ---
 name: kernel-auth
-description: sign in with KERNEL vault credentials (fill from vault, the default) or managed auth after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. use managed auth for unattended, repeated jobs that need sessions kept signed in between runs: reuse or create auth connections, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
+description: sign in with KERNEL vault credentials (fill from vault, the default), with managed auth as an optional layer on top, after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. add managed auth when KERNEL should run the login, track the connection's status, and try to refresh sessions between unattended runs: reuse or create auth connections, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
 metadata:
   {
     "openclaw":
@@ -12,7 +12,7 @@ metadata:
 
 # Kernel Auth
 
-use a vault credential to sign in from the agent's own browser and save the session to a profile, or a managed auth connection to keep a reusable authenticated profile signed in between unattended runs, then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
+use a vault credential to sign in from the agent's own browser and save the session to a profile. add a managed auth connection on top when KERNEL should run the login, report whether the account is still signed in, and try to refresh the profile between unattended runs. then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
 
 ## decide whether authentication is needed
 
@@ -25,18 +25,35 @@ make this decision before listing or creating managed-auth connections or vault 
 
 if a dedicated integration can complete the task, use it and do not continue with this skill. if the decision selects an authenticated browser path, choose vault credentials or managed auth below; authenticated browser tasks must still use one of them.
 
-## choose vault credentials or managed auth
+## choose vault credentials, managed auth, or both
 
-start with vault credentials (fill from vault). add managed auth only when an unattended, repeated job keeps finding itself logged out between runs.
+start with vault credentials (fill from vault): they are the base and the default. managed auth is a layer on top, not a separate path: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
 
 | | vault credentials (default) | managed auth |
 | --- | --- | --- |
-| fits | an agent acting for a user, or a login prompt mid-task | unattended or scheduled jobs that run repeatedly against the same accounts |
+| fits | every sign-in: an agent acting for a user, a login prompt mid-task, or a job that signs in at the start of each run | unattended or scheduled runs against the same accounts, when you want KERNEL to run the login and refresh it |
 | who runs the login | the agent, in its current browser | KERNEL, in its own temporary browser |
 | result | a signed-in task browser; save it to a profile so later runs start signed in | a reusable authenticated profile |
 | between runs | the agent loads the profile and signs in again when the site asks | health checks and eligible automatic reauthentication; reauthentication isn't guaranteed |
+| status | the agent finds out at the login page | the connection reports whether the account is still signed in before a run starts |
 
-use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). use managed auth when KERNEL should keep the session signed in between unattended runs; follow the managed auth workflow below. if an authenticated managed-auth profile already exists for the site, reuse it before creating a vault credential.
+use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). add managed auth when KERNEL should run the login, track the connection's status, and try to refresh the session between unattended runs; follow the managed auth workflow below. if an authenticated managed-auth profile already exists for the site, reuse it before creating a vault credential.
+
+### use them together
+
+1. the agent signs in with `fill` and saves the session to a profile, so later runs start signed in.
+2. for unattended runs on a schedule, add managed auth to log in ahead of time and try to refresh that profile between runs.
+3. when a managed auth session isn't available, or a login appears mid-run, the agent falls back to `fill` in its own browser session.
+
+**fill from managed auth.** if a connection already holds a saved KERNEL credential (its `credential` field is set), create a vault credential that references it instead of collecting the login again:
+
+```bash
+kernel vaults credentials create user-123 example-login --spec-file - <<'JSON'
+{"provider": "managed_auth", "connection_id": "<connection-id>", "description": "Example"}
+JSON
+```
+
+the item is created `ready`, stores no values, and reads the connection's credential on each `fill`, so a password changed in managed auth is picked up automatically. read field names from the item's `state.fields`. it has no collection form and can't be edited. the connection, vault, and browser must be in the same project, and connections backed by 1Password can't back an item. fill rules are the same as below: fill only with the user's approval, then submit and verify yourself.
 
 ## when sign-in needs a person
 

@@ -57,12 +57,12 @@ use this only on sites and accounts the user is authorized to access.
 
 ### choose fill from vault or managed auth first
 
-KERNEL offers two ways to sign in. decide before running either flow. start with fill from vault; add managed auth only when an unattended, repeated job keeps finding itself logged out between runs.
+KERNEL offers two tools that compose. fill from vault is the base and the default: your agent signs in from its own session and saves it to a profile, so later runs start signed in. managed auth is a layer on top: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee. decide before running either flow.
 
-| use fill from vault (the default) when | use managed auth when |
+| use fill from vault (the default) when | add managed auth when |
 | --- | --- |
 | you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
-| you can sign in when the site asks and save the session to a profile for later runs | being logged out between runs would stall the job, and nobody is watching when it starts |
+| you can sign in when the site asks and save the session to a profile for later runs | the user wants to know whether the account is still signed in before a run starts |
 | you own navigation, submission, and recovery | the user wants KERNEL to check the session in the background and try to sign back in when it expires |
 
 - fill from vault signs in on demand, in the current session: KERNEL writes stored values into fields you select, and you submit and verify. if the credential has a stored totp secret, `fill` generates the current code, so you can complete totp yourself.
@@ -71,7 +71,9 @@ KERNEL offers two ways to sign in. decide before running either flow. start with
 - you can't tell in advance whether a login will need the user; you find out at the login page.
 - save the session to a profile right after login succeeds so later runs start signed in (see the end of the KERNEL-hosted collection steps).
 - managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication runs with nobody watching: it can complete a password, an authenticator code from a stored secret, or a challenge page that clears with `stealth: true`, but stops at an sms or email code, a push approval or magic link, a passkey, an account choice, or a click-through prompt, and the connection moves to `NEEDS_AUTH`. `can_reauth` means eligible to try, not that the next reauth will succeed.
+- use them together: fill and a profile as the base; managed auth to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a managed auth session isn't available or a login appears mid-run.
 - if the user already has an `AUTHENTICATED` managed auth connection for the domain (step 1 of managed auth below), reuse its profile instead of collecting the login again.
+- fill from managed auth: if a managed auth connection already holds a saved KERNEL credential, `manage_vault_credentials` `create` with `provider: "managed_auth"` and its `connection_id` gives `fill` that credential, so the user doesn't enter it twice. the item stores no values and follows later password changes. it doesn't work for connections backed by 1password.
 - if the vault tools aren't in your list, fill from vault isn't available on this connection: use managed auth.
 - either way, a direct request from the user to log in is consent. if you only discover mid-task that a login is needed, ask before starting one.
 
