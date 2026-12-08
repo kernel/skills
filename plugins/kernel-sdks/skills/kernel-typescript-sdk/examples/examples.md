@@ -328,6 +328,8 @@ app.action<Input, Output>("get-title", async (ctx: KernelContext, payload?: Inpu
 
 ## Managed Auth - Hosted UI Flow
 
+> For an agent that signs in when a login appears, the default is fill from vault: fill a stored credential into the page, submit it, and save the browser to a profile so later runs start signed in. Use the managed auth flows below for unattended, repeated jobs that need to stay signed in between runs. Automatic reauthentication isn't guaranteed.
+
 Create authenticated browser profiles via Kernel's hosted login page.
 
 ```typescript

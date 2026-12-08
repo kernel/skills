@@ -57,16 +57,18 @@ use this only on sites and accounts the user is authorized to access.
 
 ### choose fill from vault or managed auth first
 
-KERNEL offers two ways to sign in. decide before running either flow.
+KERNEL offers two ways to sign in. decide before running either flow. start with fill from vault; add managed auth only when an unattended, repeated job keeps finding itself logged out between runs.
 
 | use fill from vault (the default) when | use managed auth when |
 | --- | --- |
-| sign-in shows up mid-task, in the browser you're already driving | the user wants KERNEL to run the login and keep a reusable session healthy |
-| you own navigation, submission, and recovery | the user wants health checks and automatic reauthentication |
-| you control when and how the user is asked for credentials | the task runs unattended or signs in repeatedly, and the user can come back for input when a code or approval is needed |
+| you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
+| you can sign in when the site asks and save the session to a profile for later runs | being logged out between runs would stall the job, and nobody is watching when it starts |
+| you own navigation, submission, and recovery | the user wants KERNEL to check the session in the background and try to sign back in when it expires |
 
-- fill from vault keeps everything in the current session: KERNEL writes stored values into fields you select, and you submit and verify.
-- managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, and tries eligible reauthentication later. reauthentication isn't guaranteed; sites that require a code or approval still need the user.
+- fill from vault signs in on demand, in the current session: KERNEL writes stored values into fields you select, and you submit and verify. if the credential has a stored totp secret, `fill` generates the current code, so you can complete totp yourself.
+- the credential owner doesn't need to be present. bring the user in only for steps you can't complete yourself, such as an sms or email code or a push approval.
+- save the session to a profile right after login succeeds so later runs start signed in (see the end of the KERNEL-hosted collection steps).
+- managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication isn't guaranteed; sites that require a code or approval still need the user.
 - if the user already has an `AUTHENTICATED` managed auth connection for the domain (step 1 of managed auth below), reuse its profile instead of collecting the login again.
 - if the vault tools aren't in your list, fill from vault isn't available on this connection: use managed auth.
 - either way, a direct request from the user to log in is consent. if you only discover mid-task that a login is needed, ask before starting one.
@@ -90,7 +92,7 @@ every `manage_vault_items` `invoke` runs only an operation the item currently ad
 7. on `failed`, `unknown`, or a lost response, inspect the page and per-field results first. retry only after checking, never in an automatic loop.
 8. if the site exposes a webmcp login tool and the item advertises `webmcp_invoke`, you can bind the credential to it instead of selectors (see webmcp below). unlike `fill`, it may submit, so get the user's approval first.
 
-to keep the signed-in state, create the browser with `profile_name` and `save_profile_changes: true`, and delete it after login succeeds.
+to keep the signed-in state, save the browser to a per-user profile right after login succeeds: `manage_browsers` `save_profile` with the `session_id` and a `profile_name`. saving restarts the browser, so reconnect and expect open pages to reload. alternatively, create the browser with `profile_name` and `save_profile_changes: true`, and delete it after login succeeds. later runs load that profile and fill again only when the site asks.
 
 ### fill from vault: 1password brokered approval
 

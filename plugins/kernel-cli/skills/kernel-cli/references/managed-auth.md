@@ -2,6 +2,8 @@
 
 All commands live under `kernel auth connections`.
 
+Managed auth keeps eligible accounts signed in between unattended, repeated runs with health checks and automatic reauthentication, which isn't guaranteed. For an agent that signs in when a login appears, use fill from vault and save the session to a profile instead; see the `kernel-auth` skill.
+
 ## create
 
 Create a managed auth connection for a profile + domain.
