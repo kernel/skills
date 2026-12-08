@@ -2,7 +2,7 @@
 
 All commands live under `kernel auth connections`.
 
-Managed auth keeps eligible accounts signed in between unattended, repeated runs with health checks and automatic reauthentication, which isn't guaranteed. For an agent that signs in when a login appears, use fill from vault and save the session to a profile instead; see the `kernel-auth` skill.
+Managed auth keeps eligible accounts signed in between unattended, repeated runs with health checks and automatic reauthentication, which isn't guaranteed. Background reauth never waits for a person: it stops at an SMS or email code, a push approval, a passkey, an account choice, or a click-through prompt, and `can_reauth` means eligible to try, not success. For an agent that signs in when a login appears, use fill from vault and save the session to a profile instead; see the `kernel-auth` skill.
 
 ## create
 
