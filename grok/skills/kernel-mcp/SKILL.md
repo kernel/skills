@@ -57,24 +57,30 @@ use this only on sites and accounts the user is authorized to access.
 
 ### choose fill from vault or managed auth first
 
-KERNEL offers two ways to sign in. decide before running either flow.
+KERNEL offers two tools that compose. fill from vault is the base and the default: your agent signs in from its own session and saves it to a profile, so later runs start signed in. managed auth is a layer on top: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee. decide before running either flow.
 
-| use fill from vault (the default) when | use managed auth when |
+| use fill from vault (the default) when | add managed auth when |
 | --- | --- |
-| sign-in shows up mid-task, in the browser you're already driving | the user wants KERNEL to run the login and keep a reusable session healthy |
-| you own navigation, submission, and recovery | the user wants health checks and automatic reauthentication |
-| you control when and how the user is asked for credentials | the task runs unattended or signs in repeatedly, and the user can come back for input when a code or approval is needed |
+| you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
+| you can sign in when the site asks and save the session to a profile for later runs | the user wants to know whether the account is still signed in before a run starts |
+| you own navigation, submission, and recovery | the user wants KERNEL to check the session in the background and try to sign back in when it expires |
 
-- fill from vault keeps everything in the current session: KERNEL writes stored values into fields you select, and you submit and verify.
-- managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, and tries eligible reauthentication later. reauthentication isn't guaranteed; sites that require a code or approval still need the user.
+- fill from vault signs in on demand, in the current session: KERNEL writes stored values into fields you select, and you submit and verify. if the credential has a stored totp secret, `fill` generates the current code, so you can complete totp yourself.
+- you can sign in without the credential owner when the login needs only what the vault item holds: a username and password, an authenticator code from a stored secret, or a stored passkey (`arm_passkey`). challenge pages usually clear on their own in a browser created with `stealth: true`.
+- the user steps in for an sms or email code unless you have your own way to get it (they type it into the page through the live view, never in chat), for a push approval, magic link, or other action outside the browser, and for a login in their own 1password (they approve it in the app). pick an account or click through prompts like "is this you?" only if the user has allowed it; otherwise ask. if a challenge page stays on screen but the site isn't refusing the browser, you can hand the user the live view if they allow it. a site that refuses the browser outright needs the steps in "sites that reject ordinary automated clients" above, not the user.
+- you can't tell in advance whether a login will need the user; you find out at the login page.
+- save the session to a profile right after login succeeds so later runs start signed in (see the end of the KERNEL-hosted collection steps).
+- managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication runs with nobody watching: it can complete a password, an authenticator code from a stored secret, or a challenge page that clears with `stealth: true`, but stops at an sms or email code, a push approval or magic link, a passkey, an account choice, or a click-through prompt, and the connection moves to `NEEDS_AUTH`. `can_reauth` means eligible to try, not that the next reauth will succeed.
+- use them together: fill and a profile as the base; managed auth to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a managed auth session isn't available or a login appears mid-run.
 - if the user already has an `AUTHENTICATED` managed auth connection for the domain (step 1 of managed auth below), reuse its profile instead of collecting the login again.
+- fill from managed auth: if a managed auth connection already holds a saved KERNEL credential, `manage_vault_credentials` `create` with `provider: "managed_auth"` and its `connection_id` gives `fill` that credential, so the user doesn't enter it twice. the item stores no values and follows later password changes. it doesn't work for connections backed by 1password.
 - if the vault tools aren't in your list, fill from vault isn't available on this connection: use managed auth.
 - either way, a direct request from the user to log in is consent. if you only discover mid-task that a login is needed, ask before starting one.
 
 ### fill from vault: setup
 
 1. `manage_vaults` `create` with an immutable per-end-user `name` such as `user-123`. this creates or retrieves it. never mix unrelated users in one vault.
-2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `1pw_fill` for a 1password one.
+2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `fill` for a `managed_auth` one, `1pw_fill` for a 1password one. if none matches but a managed auth connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (fill from managed auth, above) instead of collecting the login again.
 3. if none exists, ask the user where their login lives. for example: is it saved in their own 1password, or would they rather enter it in a secure KERNEL form? set `provider` to their answer (`kernel` or `1password`). never choose for them. use KERNEL-hosted collection if they decline 1password, if the login is in a shared 1password vault, if it uses a passkey, or if the 1password path fails.
 
 every `manage_vault_items` `invoke` runs only an operation the item currently advertises, and needs the user's explicit approval first, except `1pw_access_request_status`.
@@ -90,7 +96,7 @@ every `manage_vault_items` `invoke` runs only an operation the item currently ad
 7. on `failed`, `unknown`, or a lost response, inspect the page and per-field results first. retry only after checking, never in an automatic loop.
 8. if the site exposes a webmcp login tool and the item advertises `webmcp_invoke`, you can bind the credential to it instead of selectors (see webmcp below). unlike `fill`, it may submit, so get the user's approval first.
 
-to keep the signed-in state, create the browser with `profile_name` and `save_profile_changes: true`, and delete it after login succeeds.
+to keep the signed-in state, save the browser to a per-user profile right after login succeeds: `manage_browsers` `save_profile` with the `session_id` and a `profile_name`. saving restarts the browser, so reconnect and expect open pages to reload. alternatively, create the browser with `profile_name` and `save_profile_changes: true`, and delete it after login succeeds. later runs load that profile and fill again only when the site asks.
 
 ### fill from vault: 1password brokered approval
 

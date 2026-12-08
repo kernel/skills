@@ -35,7 +35,7 @@
     "defaultPrompt": [
       "Use Kernel to automate a website in a cloud browser.",
       "Use Kernel to debug a browser session.",
-      "Use Kernel to set up managed authentication for a website."
+      "Use Kernel to sign in to a website and keep the session in a profile."
     ]
   }
 }

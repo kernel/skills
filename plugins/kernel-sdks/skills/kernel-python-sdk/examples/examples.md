@@ -239,6 +239,8 @@ server = create_sdk_mcp_server(
 
 ## Managed Auth - Hosted UI Flow
 
+> For an agent that signs in when a login appears, the default is fill from vault: fill a stored credential into the page, submit it, and save the browser to a profile so later runs start signed in. Add the managed auth flows below on top when you want KERNEL to run the login, report the connection's status, and try to refresh the session between unattended runs. Automatic reauthentication isn't guaranteed, so fall back to fill when a login appears mid-run.
+
 Create authenticated browser profiles via Kernel's hosted login page.
 
 ```python

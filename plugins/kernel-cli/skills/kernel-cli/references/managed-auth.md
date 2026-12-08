@@ -2,6 +2,8 @@
 
 All commands live under `kernel auth connections`.
 
+Managed auth runs the login for you, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs with health checks and automatic reauthentication, which isn't guaranteed. Background reauth never waits for a person: it stops at an SMS or email code, a push approval, a passkey, an account choice, or a click-through prompt, and `can_reauth` means eligible to try, not success. It is a layer on top of fill from vault, not a replacement: fill plus a saved profile is the base, and the agent falls back to fill when a login appears mid-run. A vault credential with `provider: "managed_auth"` and a `connection_id` lets fill reuse a connection's saved credential. See the `kernel-auth` skill.
+
 ## create
 
 Create a managed auth connection for a profile + domain.
