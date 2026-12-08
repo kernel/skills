@@ -80,7 +80,7 @@ KERNEL offers two tools that compose. fill from vault is the base and the defaul
 ### fill from vault: setup
 
 1. `manage_vaults` `create` with an immutable per-end-user `name` such as `user-123`. this creates or retrieves it. never mix unrelated users in one vault.
-2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `1pw_fill` for a 1password one.
+2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `fill` for a `managed_auth` one, `1pw_fill` for a 1password one. if none matches but a managed auth connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (fill from managed auth, above) instead of collecting the login again.
 3. if none exists, ask the user where their login lives. for example: is it saved in their own 1password, or would they rather enter it in a secure KERNEL form? set `provider` to their answer (`kernel` or `1password`). never choose for them. use KERNEL-hosted collection if they decline 1password, if the login is in a shared 1password vault, if it uses a passkey, or if the 1password path fails.
 
 every `manage_vault_items` `invoke` runs only an operation the item currently advertises, and needs the user's explicit approval first, except `1pw_access_request_status`.

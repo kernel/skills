@@ -398,16 +398,17 @@ a vault holds one end user's credentials. name it after that user (for example `
 
 ### two credential paths
 
-every credential follows one of two paths. use these names with the user:
+every new credential follows one of two paths. use these names with the user. a third kind, a `managed_auth` credential, references a managed auth connection's saved credential instead of collecting one; see [use them together](#use-them-together).
 
 1. **KERNEL-hosted collection** (`provider: "kernel"`): the user enters values in a KERNEL-hosted form, and the agent uses them through value-free bindings without seeing them.
 2. **1Password brokered approval** (`provider: "1password"`): the user connects their 1Password account once and approves each login request in the 1Password app. the 1Password extension fills and submits, and KERNEL stores no login values. it supports only logins in the owner's own non-shared vault, not shared-vault items or passkeys.
 
 choose the path in this order:
 
-1. list the vault's items and reuse an existing credential for the site: a ready `kernel` credential, a ready `1password` credential whose requested websites match, or a connected 1Password `credential_account` for a new `1password` credential.
-2. otherwise ask the user where their login lives and wait for the answer. do not choose for them. for example: "is your example.com login saved in your own 1Password, or would you rather enter it in a secure KERNEL form?" state the non-shared-vault and no-passkey limits when offering 1Password.
-3. if 1Password is unavailable, the account can't be connected, the owner declines, or the login is in a shared vault or uses a passkey, tell the user and offer KERNEL-hosted collection. do not switch paths without asking. if the user wants neither, stop.
+1. list the vault's items and reuse an existing credential for the site: a ready `kernel` credential, a ready `managed_auth` credential whose connection is for the site, a ready `1password` credential whose requested websites match, or a connected 1Password `credential_account` for a new `1password` credential.
+2. if no item matches but a managed auth connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (see [use them together](#use-them-together)) instead of asking the user to enter the login again.
+3. otherwise ask the user where their login lives and wait for the answer. do not choose for them. for example: "is your example.com login saved in your own 1Password, or would you rather enter it in a secure KERNEL form?" state the non-shared-vault and no-passkey limits when offering 1Password.
+4. if 1Password is unavailable, the account can't be connected, the owner declines, or the login is in a shared vault or uses a passkey, tell the user and offer KERNEL-hosted collection. do not switch paths without asking. if the user wants neither, stop.
 
 ### tools
 
