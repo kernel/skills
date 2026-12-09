@@ -168,7 +168,7 @@ link specifics:
 1. confirm the KERNEL wallet is connected.
 2. `manage_vault_cards` `create` with the amount in minor units, an https `merchant_url`, and the real merchant category and four-digit category code. omit categories rather than invent them.
 3. with explicit user approval, `authorize` with `browser_id` (and no `page_url`) to name the attached browser that will pay. `authorize` needs no card-form selectors; it returns either a `spend_approval` action, whose url goes privately to the cardholder, or a card that is already ready.
-4. wait until `fill` is advertised before opening the payment step (or reload/re-enter the payment step once `fill` is advertised if it was already open so encrypting card forms load through the card vault's proxy), then fill the card fields with bindings. billing fields aren't fillable, so enter billing name and zip on the merchant page. fill delivers details for only a few minutes, so submit the checkout promptly, once.
+4. wait until `fill` appears in `available_operations`, then open the payment step. if the form is already open, reload the page with the browser cache disabled before calling `fill` so encrypting card forms load through the card vault's proxy. then fill the card fields with bindings. billing fields aren't fillable, so enter billing name and zip on the merchant page. fill delivers details for only a few minutes, so submit the checkout promptly, once.
 5. KERNEL cards can't be updated. a different purchase needs a new card under a new key.
 
 agentcard cards use their own advertised alias and checkout-preparation operations instead. follow those descriptions; a checkout preparation is single-use.
