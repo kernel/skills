@@ -93,6 +93,7 @@ Command-line interface skills for using Kernel CLI commands.
 | **kernel-auth** | sign in to websites with per-user vault credentials (KERNEL-hosted collection or 1Password brokered approval) and save the session to a profile, with managed auth on top to run the login, track connection status, and try to refresh sessions between unattended runs |
 | **profile-website-bot-detection** | Profile a website for bot detection vendors using stealth vs non-stealth Kernel browsers; compare effectiveness, identify vendor products, and check the config registry for a tested configuration |
 | **debug-browser-session** | Systematically debug a Kernel browser session — VM issues, network errors, Chrome crashes, page-load failures, and live-view problems — using the Kernel CLI |
+| **kernel-browser-telemetry** | Console, network, page, interaction, and operational events for a browser session — read historically or stream live to confirm state faster than screenshots alone |
 
 ### kernel-sdks
 
