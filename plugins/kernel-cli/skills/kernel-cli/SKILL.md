@@ -1,6 +1,6 @@
 ---
 name: kernel-cli
-description: Use the Kernel CLI to manage cloud browsers, apps, profiles, proxies, managed auth, API keys, projects, and organization limits. Use when installing or authenticating the CLI, looking up current command syntax, or choosing the right command group.
+description: Use the Kernel CLI to manage cloud browsers, apps, profiles, proxies, hosted login agent connections, API keys, projects, and organization limits. Use when installing or authenticating the CLI, looking up current command syntax, or choosing the right command group.
 ---
 
 # Kernel CLI
@@ -98,7 +98,7 @@ Rotate an API key interactively with `kernel api-keys rotate <id>`. Use `--days-
 - [Computer Controls](./references/computer-controls.md) - OS-level mouse, keyboard, and screenshot capabilities
 - [Process Execution](./references/process-execution.md) - Execute and manage processes in browser VMs
 - [Profiles](./references/profiles.md) - Manage persistent browser profiles
-- [Managed Auth](./references/managed-auth.md) - Auth connections, login sessions, credential providers, auto re-authentication. To sign in to a website, load the `kernel-auth` skill: fill from vault plus a saved profile is the default. These commands are for organizations that already use managed auth connections.
+- [Hosted Login Agent Connections](./references/managed-auth.md) - Auth connections, login sessions, credential providers, auto re-authentication. To sign in to a website, load the `kernel-auth` skill: fill from vault plus a saved profile is the default. Create a connection only if the user explicitly asks for one or the organization already uses them. On `managed_auth_create_not_enabled`, switch to fill from vault and don't retry.
 - [Proxies](./references/proxies.md) - Create and manage ISP, residential, mobile, and custom proxies
 - [Browser Pools](./references/browser-pools.md) - Manage pre-warmed browser pools
 - [Extensions](./references/extensions.md) - Upload and manage Chrome extensions

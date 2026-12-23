@@ -1,14 +1,14 @@
-# Managed Auth CLI Commands
+# Hosted Login Agent Connection CLI Commands
 
 All commands live under `kernel auth connections`.
 
-These commands are for organizations that already use managed auth connections. For a site with no connection, use fill from vault and a saved profile by default. If creating one returns 403 `managed_auth_create_not_enabled`, switch to fill from vault and don't retry.
+These commands manage hosted login agent connections, the older flow. Default to fill from vault. Create a connection only if the user explicitly asks for one or the organization already uses them. On `managed_auth_create_not_enabled`, switch to fill from vault and don't retry.
 
-A connection runs the login for you, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs with health checks and automatic reauthentication, which isn't guaranteed. Background reauth never waits for a person: it stops at an SMS or email code, a push approval, a passkey, an account choice, or a click-through prompt, and `can_reauth` means eligible to try, not success. Fill from vault plus a saved profile is still the base, and the agent falls back to fill when a login appears mid-run. A vault credential with `provider: "managed_auth"` and a `connection_id` lets fill reuse a connection's saved credential. See the `kernel-auth` skill.
+A connection runs the login for you, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs with health checks and automatic reauthentication, which isn't guaranteed. Background reauth never waits for a person: it stops at an SMS or email code, a push approval, a passkey, an account choice, or a click-through prompt, and `can_reauth` means eligible to try, not success. Fill from vault plus a saved profile is still the base, and the agent falls back to fill when a login appears mid-run. A vault credential with `provider: "managed_auth"` and a `connection_id` lets fill reuse a connection's saved credential. Customers can also schedule their own best-effort login checks and refresh with fill; see [stay logged in](https://www.kernel.sh/docs/auth/stay-logged-in). See the `kernel-auth` skill.
 
 ## create
 
-Create a managed auth connection for a profile + domain.
+Create a hosted login agent connection for a profile + domain.
 
 ```bash
 kernel auth connections create --domain <domain> --profile-name <name> [flags]

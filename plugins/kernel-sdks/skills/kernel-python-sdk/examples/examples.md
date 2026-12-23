@@ -237,9 +237,9 @@ server = create_sdk_mcp_server(
 
 ---
 
-## Managed Auth - Hosted UI Flow
+## Hosted Login Agent Connections - Hosted UI Flow
 
-> For an agent that signs in when a login appears, the default is fill from vault: fill a stored credential into the page, submit it, and save the browser to a profile so later runs start signed in. The managed auth flows below are for organizations that already use managed auth connections: KERNEL runs the login, reports the connection's status, and tries to refresh the session between unattended runs. Automatic reauthentication isn't guaranteed, so fall back to fill when a login appears mid-run.
+> For an agent that signs in when a login appears, the default is fill from vault: fill a stored credential into the page, submit it, and save the browser to a profile so later runs start signed in. The flows below use hosted login agent connections, the older flow. Create one only if the user explicitly asks for one or the organization already uses them. On `managed_auth_create_not_enabled`, switch to fill from vault and don't retry. With a connection, KERNEL runs the login, reports the connection's status, and tries to refresh the session between unattended runs. Automatic reauthentication isn't guaranteed, so fall back to fill when a login appears mid-run. You can also schedule your own best-effort login checks and refresh with fill; see [stay logged in](https://www.kernel.sh/docs/auth/stay-logged-in).
 
 Create authenticated browser profiles via Kernel's hosted login page.
 
@@ -278,7 +278,7 @@ if state.status == "AUTHENTICATED":
 
 ---
 
-## Managed Auth - Programmatic Flow
+## Hosted Login Agent Connections - Programmatic Flow
 
 Submit credentials programmatically instead of using the hosted page.
 
@@ -332,7 +332,7 @@ while state.flow_status == "IN_PROGRESS":
 
 ---
 
-## Managed Auth - SSE Streaming
+## Hosted Login Agent Connections - SSE Streaming
 
 Stream login flow events in real time instead of polling.
 
@@ -362,7 +362,7 @@ for evt in stream:
 
 ---
 
-## Managed Auth - 1Password Credential Provider
+## Hosted Login Agent Connections - 1Password Credential Provider
 
 Use 1Password as an external credential source.
 
