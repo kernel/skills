@@ -1,6 +1,6 @@
 ---
 name: kernel-auth
-description: sign in with KERNEL vault credentials (fill from vault, the default), with managed auth as an optional layer on top, after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. add managed auth when KERNEL should run the login, track the connection's status, and try to refresh sessions between unattended runs: reuse or create auth connections, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
+description: sign in with KERNEL vault credentials (fill from vault) and a saved profile, or reuse a managed auth connection the organization already has, after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. for organizations that already use managed auth connections: reuse them, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
 metadata:
   {
     "openclaw":
@@ -12,11 +12,11 @@ metadata:
 
 # Kernel Auth
 
-use a vault credential to sign in from the agent's own browser and save the session to a profile. add a managed auth connection on top when KERNEL should run the login, report whether the account is still signed in, and try to refresh the profile between unattended runs. then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
+use a vault credential to sign in from the agent's own browser and save the session to a profile. if the organization already uses managed auth connections, reuse them. then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
 
 ## decide whether authentication is needed
 
-make this decision before listing or creating managed-auth connections or vault credentials:
+make this decision before listing managed-auth connections or creating vault credentials:
 
 1. treat a url as a resource identifier, not as evidence that the task requires browser access.
 2. for structured reads and writes, prefer authoritative local records or a dedicated, service-specific api, cli, mcp server, or other first-party integration when it supports the operation. search the host's tool catalog, including deferred mcp tools, before concluding that no integration is available.
@@ -25,11 +25,15 @@ make this decision before listing or creating managed-auth connections or vault 
 
 if a dedicated integration can complete the task, use it and do not continue with this skill. if the decision selects an authenticated browser path, choose vault credentials or managed auth below; authenticated browser tasks must still use one of them.
 
-## choose vault credentials, managed auth, or both
+## choose vault credentials or an existing connection
 
-start with vault credentials (fill from vault): they are the base and the default. managed auth is a layer on top, not a separate path: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
+managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in when the agent needs them, and reuse the session with a profile. this is the default.
 
-| | vault credentials (default) | managed auth |
+managed auth connections work only for organizations that already use them. if `kernel auth connections list` with no filters returns none, don't create one: sign in with vault credentials and save the browser to a profile. creating one from an organization that hasn't used them returns 403 `managed_auth_create_not_enabled`; don't retry it.
+
+with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
+
+| | vault credentials (default) | existing managed auth connection |
 | --- | --- | --- |
 | fits | every sign-in: an agent acting for a user, a login prompt mid-task, or a job that signs in at the start of each run | unattended or scheduled runs against the same accounts, when you want KERNEL to run the login and refresh it |
 | who runs the login | the agent, in its current browser | KERNEL, in its own temporary browser |
@@ -37,13 +41,13 @@ start with vault credentials (fill from vault): they are the base and the defaul
 | between runs | the agent loads the profile and signs in again when the site asks | health checks and eligible automatic reauthentication; reauthentication isn't guaranteed |
 | status | the agent finds out at the login page | the connection reports whether the account is still signed in before a run starts |
 
-use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). add managed auth when KERNEL should run the login, track the connection's status, and try to refresh the session between unattended runs; follow the managed auth workflow below. if an authenticated managed-auth profile already exists for the site, reuse it before creating a vault credential.
+use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). for an existing connection, follow the managed auth workflow below. if an authenticated managed-auth profile already exists for the site, reuse it before creating a vault credential.
 
 ### use them together
 
 1. the agent signs in with `fill` and saves the session to a profile, so later runs start signed in.
-2. for unattended runs on a schedule, add managed auth to log in ahead of time and try to refresh that profile between runs.
-3. when a managed auth session isn't available, or a login appears mid-run, the agent falls back to `fill` in its own browser session.
+2. for unattended runs on a schedule, start each run from the profile, check for a signed-in page, and `fill` if the site asks. if the organization already has a connection for the site, it can log in ahead of time and try to refresh that profile between runs.
+3. when a connection's session isn't available, or a login appears mid-run, the agent falls back to `fill` in its own browser session.
 
 **fill from managed auth.** if a connection already holds a saved KERNEL credential (its `credential` field is set), create a vault credential that references it instead of collecting the login again:
 
@@ -91,7 +95,7 @@ the original task browser's transient page state does not move into the managed-
 
 1. scope resources to the intended KERNEL project and identify the canonical site, current hostname, target url, account context, and any task state needed after authentication.
 2. list every connection for the exact domain, following pagination. if none matches, inspect connections for the same profile and account before creating another: a site may redirect among sibling, tenant, or dedicated login hostnames. reuse a known connection id when the account context is unambiguous; do not assume arbitrary sibling subdomains belong to the same account.
-3. if no relevant connection exists and the selected browser operation requires authentication, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
+3. if no relevant connection exists and the organization has none at all, use [vault credentials](#vault-credentials) instead. if it already uses connections for other sites, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
 4. if the connection is `AUTHENTICATED`, create a browser from its profile and verify by loading the target page. do not keep using an unprofiled task browser. a stale status or redirect to login requires reauthentication.
 5. if the selected browser operation requires authentication and no valid authenticated profile is available, call `login` once, expose the hosted url through the host's user-visible mid-turn message mechanism, and immediately wait for the login in the same turn. do not end the task or require the user to reply before waiting.
 6. continue waiting until `flow_status=SUCCESS` and `status=AUTHENTICATED`. if the flow expires, start a replacement flow, publish the new url mid-turn, and resume waiting.
@@ -121,7 +125,7 @@ kernel auth connections list \
 
 ## create a connection
 
-a connection requires a domain and profile name. KERNEL creates the profile automatically if it does not exist.
+only for organizations that already use managed auth connections. a connection requires a domain and profile name. KERNEL creates the profile automatically if it does not exist.
 
 ```bash
 CONNECTION_ID=$(

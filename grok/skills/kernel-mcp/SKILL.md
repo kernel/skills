@@ -55,11 +55,13 @@ use this only on sites and accounts the user is authorized to access.
 
 ## logins
 
-### choose fill from vault or managed auth first
+### choose fill from vault or an existing connection first
 
-KERNEL offers two tools that compose. fill from vault is the base and the default: your agent signs in from its own session and saves it to a profile, so later runs start signed in. managed auth is a layer on top: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee. decide before running either flow.
+managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in from your own session when a login appears, and save the browser to a profile so later runs start signed in. this is the default.
 
-| use fill from vault (the default) when | add managed auth when |
+managed auth connections work only for organizations that already use them. if `manage_auth_connections` `list` with no filters returns none, don't create one or open `open_auth_login` with `mode: "new_login"`: use fill from vault. creating one from an organization that hasn't used them returns 403 `managed_auth_create_not_enabled`; don't retry it. with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee.
+
+| use fill from vault (the default) when | use an existing managed auth connection when |
 | --- | --- |
 | you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
 | you can sign in when the site asks and save the session to a profile for later runs | the user wants to know whether the account is still signed in before a run starts |
@@ -71,10 +73,10 @@ KERNEL offers two tools that compose. fill from vault is the base and the defaul
 - you can't tell in advance whether a login will need the user; you find out at the login page.
 - save the session to a profile right after login succeeds so later runs start signed in (see the end of the KERNEL-hosted collection steps).
 - managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication runs with nobody watching: it can complete a password, an authenticator code from a stored secret, or a challenge page that clears with `stealth: true`, but stops at an sms or email code, a push approval or magic link, a passkey, an account choice, or a click-through prompt, and the connection moves to `NEEDS_AUTH`. `can_reauth` means eligible to try, not that the next reauth will succeed.
-- use them together: fill and a profile as the base; managed auth to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a managed auth session isn't available or a login appears mid-run.
+- use them together: fill and a profile as the base; an existing connection to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a managed auth session isn't available or a login appears mid-run.
 - if the user already has an `AUTHENTICATED` managed auth connection for the domain (step 1 of managed auth below), reuse its profile instead of collecting the login again.
 - fill from managed auth: if a managed auth connection already holds a saved KERNEL credential, `manage_vault_credentials` `create` with `provider: "managed_auth"` and its `connection_id` gives `fill` that credential, so the user doesn't enter it twice. the item stores no values and follows later password changes. it doesn't work for connections backed by 1password.
-- if the vault tools aren't in your list, fill from vault isn't available on this connection: use managed auth.
+- if the vault tools aren't in your list, fill from vault isn't available on this connection: use an existing managed auth connection, or give the user the live view to sign in and save the profile.
 - either way, a direct request from the user to log in is consent. if you only discover mid-task that a login is needed, ask before starting one.
 
 ### fill from vault: setup
@@ -120,7 +122,7 @@ passkeys can't be selector-filled. add an empty passkey field and `invoke` `regi
    - several relevant accounts: ask the user which one.
    - a relevant connection with status `NEEDS_AUTH`: reauthenticate it (step 2). don't create a duplicate.
 2. reauthenticate: `open_auth_login` with `mode: "reauth"` and `connection_id`, or `manage_auth_connections` `login` with its `id` and give the user the returned `hosted_url`.
-3. new login: `open_auth_login` with `mode: "new_login"`, `domain`, and a concise stable `profile_name` derived from the service (for example `hacker-news`) unless the user named one. without mcp apps, `manage_auth_connections` `create` with `domain` and `profile_name`, then `login`, and give the user the `hosted_url`.
+3. new login, only for an organization that already uses connections: `open_auth_login` with `mode: "new_login"`, `domain`, and a concise stable `profile_name` derived from the service (for example `hacker-news`) unless the user named one. without mcp apps, `manage_auth_connections` `create` with `domain` and `profile_name`, then `login`, and give the user the `hosted_url`.
 4. call `manage_auth_connections` `wait` with the arguments from the response's `next_action` (or the connection `id`). each call long-polls for up to 30 seconds (default 25). while it returns `pending`, call it again; don't ask the user to report completion. on `authenticated`, resume the task with the profile. on `failed`, explain and ask whether to retry.
 5. if a programmatic flow returns fields or choices, `submit` with `interaction_id` plus `field_values` or `selected_choice_id`. use it for choices and non-secret fields only; send the user to the hosted page or login panel for passwords and codes.
 
