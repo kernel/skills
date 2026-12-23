@@ -1,6 +1,6 @@
 ---
 name: kernel-mcp
-description: use KERNEL cloud browsers through the KERNEL mcp server to act on websites for a user, including navigating, signing in, filling forms, paying at checkout, and moving files. covers which tool to reach for, the order of multi-step flows (vault credential fill, managed auth, profiles, link and KERNEL card payments, webmcp, config registry recommendations), and the stop and never-retry rules. use whenever a task needs a real browser, a logged-in account, a purchase, or a site that rejects ordinary automated clients.
+description: use KERNEL cloud browsers through the KERNEL mcp server to act on websites for a user, including navigating, signing in, filling forms, paying at checkout, and moving files. covers which tool to reach for, the order of multi-step flows (vault credential fill, hosted login agent connections, profiles, link and KERNEL card payments, webmcp, config registry recommendations), and the stop and never-retry rules. use whenever a task needs a real browser, a logged-in account, a purchase, or a site that rejects ordinary automated clients.
 ---
 
 # KERNEL mcp
@@ -55,11 +55,13 @@ use this only on sites and accounts the user is authorized to access.
 
 ## logins
 
-### choose fill from vault or managed auth first
+### choose fill from vault or an existing connection first
 
-KERNEL offers two tools that compose. fill from vault is the base and the default: your agent signs in from its own session and saves it to a profile, so later runs start signed in. managed auth is a layer on top: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee. decide before running either flow.
+managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in from your own session when a login appears, and save the browser to a profile so later runs start signed in. this is the default.
 
-| use fill from vault (the default) when | add managed auth when |
+hosted login agent connections (`manage_auth_connections`, `open_auth_login`) are the older flow. default to fill from vault. create a connection only if the user explicitly asks for one or the organization already uses them; `list` covers one project, so an empty list doesn't prove they don't. on `managed_auth_create_not_enabled`, switch to fill from vault and don't retry. with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee.
+
+| use fill from vault (the default) when | use a hosted login agent connection when |
 | --- | --- |
 | you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
 | you can sign in when the site asks and save the session to a profile for later runs | the user wants to know whether the account is still signed in before a run starts |
@@ -70,17 +72,18 @@ KERNEL offers two tools that compose. fill from vault is the base and the defaul
 - the user steps in for an sms or email code unless you have your own way to get it (they type it into the page through the live view, never in chat), for a push approval, magic link, or other action outside the browser, and for a login in their own 1password (they approve it in the app). pick an account or click through prompts like "is this you?" only if the user has allowed it; otherwise ask. if a challenge page stays on screen but the site isn't refusing the browser, you can hand the user the live view if they allow it. a site that refuses the browser outright needs the steps in "sites that reject ordinary automated clients" above, not the user.
 - you can't tell in advance whether a login will need the user; you find out at the login page.
 - save the session to a profile right after login succeeds so later runs start signed in (see the end of the KERNEL-hosted collection steps).
-- managed auth runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication runs with nobody watching: it can complete a password, an authenticator code from a stored secret, or a challenge page that clears with `stealth: true`, but stops at an sms or email code, a push approval or magic link, a passkey, an account choice, or a click-through prompt, and the connection moves to `NEEDS_AUTH`. `can_reauth` means eligible to try, not that the next reauth will succeed.
-- use them together: fill and a profile as the base; managed auth to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a managed auth session isn't available or a login appears mid-run.
-- if the user already has an `AUTHENTICATED` managed auth connection for the domain (step 1 of managed auth below), reuse its profile instead of collecting the login again.
-- fill from managed auth: if a managed auth connection already holds a saved KERNEL credential, `manage_vault_credentials` `create` with `provider: "managed_auth"` and its `connection_id` gives `fill` that credential, so the user doesn't enter it twice. the item stores no values and follows later password changes. it doesn't work for connections backed by 1password.
-- if the vault tools aren't in your list, fill from vault isn't available on this connection: use managed auth.
+- a hosted login agent connection runs the login in a separate browser that KERNEL manages, saves the result to a profile, runs health checks, and tries eligible reauthentication later. reauthentication runs with nobody watching: it can complete a password, an authenticator code from a stored secret, or a challenge page that clears with `stealth: true`, but stops at an sms or email code, a push approval or magic link, a passkey, an account choice, or a click-through prompt, and the connection moves to `NEEDS_AUTH`. `can_reauth` means eligible to try, not that the next reauth will succeed.
+- use them together: fill and a profile as the base; an existing connection to log in ahead of time and try to refresh that profile between unattended runs; and fill in your own session when a connection's session isn't available or a login appears mid-run.
+- customers can also schedule their own best-effort login checks: a script loads the profile, checks for a signed-in page, uses `fill` if the site asks, and saves the profile. it stops when a login needs a person. see [stay logged in](https://www.kernel.sh/docs/auth/stay-logged-in).
+- if the user already has an `AUTHENTICATED` hosted login agent connection for the domain (step 1 of hosted login agent connections below), reuse its profile instead of collecting the login again.
+- fill from a connection: if a hosted login agent connection already holds a saved KERNEL credential, `manage_vault_credentials` `create` with `provider: "managed_auth"` and its `connection_id` gives `fill` that credential, so the user doesn't enter it twice. the item stores no values and follows later password changes. it doesn't work for connections backed by 1password.
+- if the vault tools aren't in your list, fill from vault isn't available on this connection: use an existing hosted login agent connection, or give the user the live view to sign in and save the profile.
 - either way, a direct request from the user to log in is consent. if you only discover mid-task that a login is needed, ask before starting one.
 
 ### fill from vault: setup
 
 1. `manage_vaults` `create` with an immutable per-end-user `name` such as `user-123`. this creates or retrieves it. never mix unrelated users in one vault.
-2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `fill` for a `managed_auth` one, `1pw_fill` for a 1password one. if none matches but a managed auth connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (fill from managed auth, above) instead of collecting the login again.
+2. `manage_vault_items` `list` on that vault. reuse a ready credential for the site: `fill` or an advertised `webmcp_invoke` for a KERNEL credential, `fill` for a `managed_auth` one, `1pw_fill` for a 1password one. if none matches but a hosted login agent connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (fill from a connection, above) instead of collecting the login again.
 3. if none exists, ask the user where their login lives. for example: is it saved in their own 1password, or would they rather enter it in a secure KERNEL form? set `provider` to their answer (`kernel` or `1password`). never choose for them. use KERNEL-hosted collection if they decline 1password, if the login is in a shared 1password vault, if it uses a passkey, or if the 1password path fails.
 
 every `manage_vault_items` `invoke` runs only an operation the item currently advertises, and needs the user's explicit approval first, except `1pw_access_request_status`.
@@ -107,20 +110,20 @@ to keep the signed-in state, save the browser to a per-user profile right after 
 5. once approved, create a browser with the vault attached, open the login page, and `invoke` `1pw_fill` with `browser_id` and `page_url`. the 1password extension fills and submits, but that doesn't prove login: check the page. if several approved logins share the origin, ask the owner which one and pass its `entry_id`. after `fill_unknown`, inspect the page before doing anything else.
 6. an uncertain access request stays blocked. don't delete or recreate it on your own. if the owner asks for a fresh request (for example, they missed the prompt), delete and recreate the credential once. if the account link fails and `1pw_recover` is advertised, invoke it with the user's approval and share its link the same way. never delete the account to recover it.
 
-this path is unrelated to `manage_credential_providers`, which configures an organization-level 1password service account for managed auth.
+this path is unrelated to `manage_credential_providers`, which configures an organization-level 1password service account for hosted login agent connections.
 
 ### passkeys
 
 passkeys can't be selector-filled. add an empty passkey field and `invoke` `register_passkey` to capture the site's next passkey creation, then confirm it through the field's `has_value` or the `credential_passkey_registered` event. to sign in, `invoke` `arm_passkey`. both need a browser with the vault attached. while armed, any script on matching pages can sign in without user interaction, so `invoke` `disarm_passkey` when the task is done.
 
-### managed auth
+### hosted login agent connections
 
 1. `manage_auth_connections` `list` with `domain_filter` set to the exact domain, reading every page.
    - one relevant connection with status `AUTHENTICATED`: create the browser with its `profile_name` and continue the task.
    - several relevant accounts: ask the user which one.
    - a relevant connection with status `NEEDS_AUTH`: reauthenticate it (step 2). don't create a duplicate.
 2. reauthenticate: `open_auth_login` with `mode: "reauth"` and `connection_id`, or `manage_auth_connections` `login` with its `id` and give the user the returned `hosted_url`.
-3. new login: `open_auth_login` with `mode: "new_login"`, `domain`, and a concise stable `profile_name` derived from the service (for example `hacker-news`) unless the user named one. without mcp apps, `manage_auth_connections` `create` with `domain` and `profile_name`, then `login`, and give the user the `hosted_url`.
+3. new login, only if the user explicitly asks for a connection or the organization already uses them: `open_auth_login` with `mode: "new_login"`, `domain`, and a concise stable `profile_name` derived from the service (for example `hacker-news`) unless the user named one. without mcp apps, `manage_auth_connections` `create` with `domain` and `profile_name`, then `login`, and give the user the `hosted_url`.
 4. call `manage_auth_connections` `wait` with the arguments from the response's `next_action` (or the connection `id`). each call long-polls for up to 30 seconds (default 25). while it returns `pending`, call it again; don't ask the user to report completion. on `authenticated`, resume the task with the profile. on `failed`, explain and ask whether to retry.
 5. if a programmatic flow returns fields or choices, `submit` with `interaction_id` plus `field_values` or `selected_choice_id`. use it for choices and non-secret fields only; send the user to the hosted page or login panel for passwords and codes.
 

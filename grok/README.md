@@ -1,6 +1,6 @@
 # KERNEL plugin for grok build
 
-cloud browsers for grok build, served over KERNEL's hosted mcp server. grok launches stealth chromium sessions in <30ms, drives them with playwright, a persistent browser repl, or computer-use actions, reuses logged-in profiles and managed auth connections, and records replays.
+cloud browsers for grok build, served over KERNEL's hosted mcp server. grok launches stealth chromium sessions in <30ms, drives them with playwright, a persistent browser repl, or computer-use actions, fills logins from a vault, reuses signed-in profiles, and records replays.
 
 ## install
 

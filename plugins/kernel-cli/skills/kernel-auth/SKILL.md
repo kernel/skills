@@ -1,6 +1,6 @@
 ---
 name: kernel-auth
-description: sign in with KERNEL vault credentials (fill from vault, the default), with managed auth as an optional layer on top, after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. add managed auth when KERNEL should run the login, track the connection's status, and try to refresh sessions between unattended runs: reuse or create auth connections, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
+description: sign in with KERNEL vault credentials (fill from vault) and a saved profile, or reuse a hosted login agent connection the organization already has, after choosing a browser path that genuinely requires an authenticated website ui or authenticated browser behavior. prefer a dedicated api, cli, mcp server, or authoritative local records for operations they support; a url alone does not require browser auth. for per-user vault credentials, let the user choose KERNEL-hosted collection or 1Password brokered approval, fill only with explicit approval, and save the signed-in session to a profile. for organizations that already use hosted login agent connections: reuse them, complete hosted login without abandoning the task, launch profile-backed browsers with telemetry, and handle reauthentication safely.
 metadata:
   {
     "openclaw":
@@ -12,24 +12,28 @@ metadata:
 
 # Kernel Auth
 
-use a vault credential to sign in from the agent's own browser and save the session to a profile. add a managed auth connection on top when KERNEL should run the login, report whether the account is still signed in, and try to refresh the profile between unattended runs. then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
+use a vault credential to sign in from the agent's own browser and save the session to a profile. if the organization already uses hosted login agent connections, reuse them. then continue the original website task with the browser-control method that fits it. this skill owns authentication and the handoff to an authenticated browser; it does not assume the task is qa.
 
 ## decide whether authentication is needed
 
-make this decision before listing or creating managed-auth connections or vault credentials:
+make this decision before listing hosted login agent connections or creating vault credentials:
 
 1. treat a url as a resource identifier, not as evidence that the task requires browser access.
 2. for structured reads and writes, prefer authoritative local records or a dedicated, service-specific api, cli, mcp server, or other first-party integration when it supports the operation. search the host's tool catalog, including deferred mcp tools, before concluding that no integration is available.
 3. choose a browser only when the task genuinely requires the authenticated website ui, the dedicated integration lacks the needed capability, or browser behavior itself is under test.
 4. after choosing a browser, sign in only when the target operation requires authenticated state. public or unauthenticated pages should not trigger a login.
 
-if a dedicated integration can complete the task, use it and do not continue with this skill. if the decision selects an authenticated browser path, choose vault credentials or managed auth below; authenticated browser tasks must still use one of them.
+if a dedicated integration can complete the task, use it and do not continue with this skill. if the decision selects an authenticated browser path, choose vault credentials or a hosted login agent connection below; authenticated browser tasks must still use one of them.
 
-## choose vault credentials, managed auth, or both
+## choose vault credentials or an existing connection
 
-start with vault credentials (fill from vault): they are the base and the default. managed auth is a layer on top, not a separate path: KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
+managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in when the agent needs them, and reuse the session with a profile. this is the default.
 
-| | vault credentials (default) | managed auth |
+hosted login agent connections (`kernel auth connections`) are the older flow. default to fill from vault. create a connection only if the user explicitly asks for one or the organization already uses them; `list` covers one project, so an empty list doesn't prove they don't. on `managed_auth_create_not_enabled`, switch to fill from vault and don't retry.
+
+with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
+
+| | vault credentials (default) | existing hosted login agent connection |
 | --- | --- | --- |
 | fits | every sign-in: an agent acting for a user, a login prompt mid-task, or a job that signs in at the start of each run | unattended or scheduled runs against the same accounts, when you want KERNEL to run the login and refresh it |
 | who runs the login | the agent, in its current browser | KERNEL, in its own temporary browser |
@@ -37,15 +41,15 @@ start with vault credentials (fill from vault): they are the base and the defaul
 | between runs | the agent loads the profile and signs in again when the site asks | health checks and eligible automatic reauthentication; reauthentication isn't guaranteed |
 | status | the agent finds out at the login page | the connection reports whether the account is still signed in before a run starts |
 
-use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). add managed auth when KERNEL should run the login, track the connection's status, and try to refresh the session between unattended runs; follow the managed auth workflow below. if an authenticated managed-auth profile already exists for the site, reuse it before creating a vault credential.
+use vault credentials when the agent can sign in within its own browser session; follow [vault credentials](#vault-credentials). the credential owner doesn't need to be present for the steps the agent can complete itself; see [when sign-in needs a person](#when-sign-in-needs-a-person). for an existing connection, follow the [connection workflow](#hosted-login-agent-connection-workflow) below. if an authenticated profile from a connection already exists for the site, reuse it before creating a vault credential.
 
 ### use them together
 
 1. the agent signs in with `fill` and saves the session to a profile, so later runs start signed in.
-2. for unattended runs on a schedule, add managed auth to log in ahead of time and try to refresh that profile between runs.
-3. when a managed auth session isn't available, or a login appears mid-run, the agent falls back to `fill` in its own browser session.
+2. for unattended runs on a schedule, start each run from the profile, check for a signed-in page, and `fill` if the site asks. customers can schedule these best-effort checks themselves; see [stay logged in](https://www.kernel.sh/docs/auth/stay-logged-in). if the organization already has a connection for the site, it can log in ahead of time and try to refresh that profile between runs.
+3. when a connection's session isn't available, or a login appears mid-run, the agent falls back to `fill` in its own browser session.
 
-**fill from managed auth.** if a connection already holds a saved KERNEL credential (its `credential` field is set), create a vault credential that references it instead of collecting the login again:
+**fill from a connection.** if a connection already holds a saved KERNEL credential (its `credential` field is set), create a vault credential that references it instead of collecting the login again:
 
 ```bash
 kernel vaults credentials create user-123 example-login --spec-file - <<'JSON'
@@ -53,13 +57,13 @@ kernel vaults credentials create user-123 example-login --spec-file - <<'JSON'
 JSON
 ```
 
-the item is created `ready`, stores no values, and reads the connection's credential on each `fill`, so a password changed in managed auth is picked up automatically. read field names from the item's `state.fields`. it has no collection form and can't be edited. the connection, vault, and browser must be in the same project, and connections backed by 1Password can't back an item. fill rules are the same as below: fill only with the user's approval, then submit and verify yourself.
+the item is created `ready`, stores no values, and reads the connection's credential on each `fill`, so a password changed on the connection is picked up automatically. read field names from the item's `state.fields`. it has no collection form and can't be edited. the connection, vault, and browser must be in the same project, and connections backed by 1Password can't back an item. fill rules are the same as below: fill only with the user's approval, then submit and verify yourself.
 
 ## when sign-in needs a person
 
-neither path can tell in advance whether the next login will need a person. with vault credentials you find out at the login page; with managed auth, `can_reauth=true` means the connection is eligible to try, not that the next reauth will succeed. "yes" below means no person is needed, not that the login is guaranteed to work.
+neither path can tell in advance whether the next login will need a person. with vault credentials you find out at the login page; with a hosted login agent connection, `can_reauth=true` means the connection is eligible to try, not that the next reauth will succeed. "yes" below means no person is needed, not that the login is guaranteed to work.
 
-| the login needs | vault credentials (the agent signs in) | managed auth (background reauth) |
+| the login needs | vault credentials (the agent signs in) | hosted login agent connection (background reauth) |
 | --- | --- | --- |
 | nothing: the profile's session is still valid | yes, no login needed | yes, the health check passes |
 | username and password | yes: the agent fills and submits | yes, if a credential is linked |
@@ -74,32 +78,32 @@ neither path can tell in advance whether the next login will need a person. with
 | click-through prompt ("is this you?", "continue on new device") | yes, if the customer lets the agent continue; otherwise ask the user | no (`customer_input_required`) |
 | login in the user's own 1Password (brokered approval) | no: the user approves each login in the 1Password app | yes: a credential from a 1Password credential provider counts as linked |
 
-a new-device check sent as a code or push follows the sms, email, or push rows; in managed auth the connection moves to `NEEDS_AUTH`. rows that say "if the customer allows" depend on the permissions the customer gives its agent.
+a new-device check sent as a code or push follows the sms, email, or push rows; a hosted login agent connection moves to `NEEDS_AUTH`. rows that say "if the customer allows" depend on the permissions the customer gives its agent.
 
-## managed auth: browser handoff model
+## hosted login agent connections: browser handoff model
 
-a managed-auth login runs in its own temporary browser. it does not take over or authenticate an existing task browser in place. if an ordinary browser encounters a login wall:
+a connection's login runs in its own temporary browser. it does not take over or authenticate an existing task browser in place. if an ordinary browser encounters a login wall:
 
-1. pause all automation against that task browser. its page and live view may continue to show the logged-out site while managed auth advances elsewhere.
-2. start one managed-auth flow and keep all authentication interactions attached to that flow until it completes.
+1. pause all automation against that task browser. its page and live view may continue to show the logged-out site while the connection's login advances elsewhere.
+2. start one connection login and keep all authentication interactions attached to that flow until it completes.
 3. follow or wait on the active flow. do not call `login` to poll: another `login` call supersedes the current flow.
 4. after `flow_status=SUCCESS` and `status=AUTHENTICATED`, create a new ordinary browser from the connection's saved profile, attach the existing browser-control stack to that new session, and resume the task. switch any live view to the new task browser.
 
-the original task browser's transient page state does not move into the managed-auth browser or the replacement profile-backed browser. preserve the target url and any task state needed to resume, and delete the old task browser when it is no longer needed.
+the original task browser's transient page state does not move into the connection's login browser or the replacement profile-backed browser. preserve the target url and any task state needed to resume, and delete the old task browser when it is no longer needed.
 
-## managed auth workflow
+## hosted login agent connection workflow
 
 1. scope resources to the intended KERNEL project and identify the canonical site, current hostname, target url, account context, and any task state needed after authentication.
 2. list every connection for the exact domain, following pagination. if none matches, inspect connections for the same profile and account before creating another: a site may redirect among sibling, tenant, or dedicated login hostnames. reuse a known connection id when the account context is unambiguous; do not assume arbitrary sibling subdomains belong to the same account.
-3. if no relevant connection exists and the selected browser operation requires authentication, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
+3. if no relevant connection exists, use [vault credentials](#vault-credentials) by default. if the user explicitly asks for a connection or the organization already uses them, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
 4. if the connection is `AUTHENTICATED`, create a browser from its profile and verify by loading the target page. do not keep using an unprofiled task browser. a stale status or redirect to login requires reauthentication.
 5. if the selected browser operation requires authentication and no valid authenticated profile is available, call `login` once, expose the hosted url through the host's user-visible mid-turn message mechanism, and immediately wait for the login in the same turn. do not end the task or require the user to reply before waiting.
 6. continue waiting until `flow_status=SUCCESS` and `status=AUTHENTICATED`. if the flow expires, start a replacement flow, publish the new url mid-turn, and resume waiting.
 7. create a new ordinary browser from the verified profile with browser telemetry enabled. preserve any proxy required by the connection.
-8. continue the original task with whichever browser agent or control framework is already appropriate. reuse the existing browser-agent stack by attaching it to the new authenticated session; managed auth does not require switching to Playwright or KERNEL-native controls. use semantic automation for structured control and assertions, and computer actions when actual pointer, keyboard, focus, selection, drag, compositor, or visual behavior matters.
+8. continue the original task with whichever browser agent or control framework is already appropriate. reuse the existing browser-agent stack by attaching it to the new authenticated session; a connection does not require switching to Playwright or KERNEL-native controls. use semantic automation for structured control and assertions, and computer actions when actual pointer, keyboard, focus, selection, drag, compositor, or visual behavior matters.
 9. delete temporary and superseded task browsers when finished. retain a reusable connection and profile unless the user asked for disposable authentication.
 
-if KERNEL mcp tools are available, prefer their typed operations: list/create/login/wait with the managed-auth tool, create/delete with the browser tool, Playwright for dom-level control, and computer actions for os-level input. use the cli workflow below as the fallback or when cli-specific functionality is needed.
+if KERNEL mcp tools are available, prefer their typed operations: list/create/login/wait with `manage_auth_connections`, create/delete with the browser tool, Playwright for dom-level control, and computer actions for os-level input. use the cli workflow below as the fallback or when cli-specific functionality is needed.
 
 ## safe defaults
 
@@ -121,7 +125,7 @@ kernel auth connections list \
 
 ## create a connection
 
-a connection requires a domain and profile name. KERNEL creates the profile automatically if it does not exist.
+default to fill from vault. create a connection only if the user explicitly asks for one or the organization already uses them. on `managed_auth_create_not_enabled`, switch to fill from vault and don't retry. a connection requires a domain and profile name. KERNEL creates the profile automatically if it does not exist.
 
 ```bash
 CONNECTION_ID=$(
@@ -176,7 +180,7 @@ non-obvious update behavior:
 - pass `--login-url ''` to clear a custom login url.
 - when changing to an external provider's domain lookup, pass both `--credential-provider <provider>` and `--credential-auto`. unlike create, update does not infer auto lookup.
 - use either `--save-credentials` or `--no-save-credentials`.
-- a telemetry category list merges those categories into the connection's existing config for future managed-auth sessions.
+- a telemetry category list merges those categories into the connection's existing config for future connection sessions.
 
 inspect the result after every update:
 
@@ -204,7 +208,7 @@ start a login or reauthentication flow with the existing connection:
 kernel auth connections login "$CONNECTION_ID" -o json
 ```
 
-the response tells you whether KERNEL started a `LOGIN` or `REAUTH` flow and includes `hosted_url`, `live_view_url`, and `flow_expires_at`. the `live_view_url` belongs to the managed-auth browser, not any ordinary browser that triggered the login. custom interfaces must keep the rendered live view and submitted interaction state bound to this active flow.
+the response tells you whether KERNEL started a `LOGIN` or `REAUTH` flow and includes `hosted_url`, `live_view_url`, and `flow_expires_at`. the `live_view_url` belongs to the connection's login browser, not any ordinary browser that triggered the login. custom interfaces must keep the rendered live view and submitted interaction state bound to this active flow.
 
 when a human must act, publish `hosted_url` as a user-visible mid-turn message such as:
 
@@ -265,7 +269,7 @@ do not call `login` again while the current flow is non-terminal; use `follow`, 
 
 ## telemetry
 
-configure telemetry when creating a connection, updating defaults for future managed-auth sessions, or overriding one login:
+configure telemetry when creating a connection, updating defaults for future connection sessions, or overriding one login:
 
 ```bash
 # Reset to the default telemetry categories.
@@ -274,7 +278,7 @@ kernel auth connections update "$CONNECTION_ID" --telemetry=all
 # Disable telemetry.
 kernel auth connections update "$CONNECTION_ID" --telemetry=off
 
-# Enable selected categories on future managed-auth sessions.
+# Enable selected categories on future connection sessions.
 kernel auth connections update "$CONNECTION_ID" --telemetry=console,network,page
 
 # Override only this login; the override merges onto the connection config.
@@ -283,7 +287,7 @@ kernel auth connections login "$CONNECTION_ID" --telemetry=screenshot,network
 
 settable categories are `console`, `network`, `page`, `interaction`, `control`, `connection`, `system`, `screenshot`, and `captcha`. `all` means the default category set, not every category. a category list on create selects that list; on update it merges into the current selection. to remove selected categories, reset with `off`, then enable the desired set in a second update.
 
-browser telemetry is opt-in and cannot backfill an earlier failure. connection telemetry applies only to managed-auth sessions, so enable telemetry again when creating every ordinary profile-backed browser. for authenticated work that the agent may need to monitor or diagnose, capture the site-facing categories from the start:
+browser telemetry is opt-in and cannot backfill an earlier failure. connection telemetry applies only to the connection's own sessions, so enable telemetry again when creating every ordinary profile-backed browser. for authenticated work that the agent may need to monitor or diagnose, capture the site-facing categories from the start:
 
 ```bash
 kernel browsers create \
@@ -398,7 +402,7 @@ a vault holds one end user's credentials. name it after that user (for example `
 
 ### two credential paths
 
-every new credential follows one of two paths. use these names with the user. a third kind, a `managed_auth` credential, references a managed auth connection's saved credential instead of collecting one; see [use them together](#use-them-together).
+every new credential follows one of two paths. use these names with the user. a third kind, a `managed_auth` credential, references a hosted login agent connection's saved credential instead of collecting one; see [use them together](#use-them-together).
 
 1. **KERNEL-hosted collection** (`provider: "kernel"`): the user enters values in a KERNEL-hosted form, and the agent uses them through value-free bindings without seeing them.
 2. **1Password brokered approval** (`provider: "1password"`): the user connects their 1Password account once and approves each login request in the 1Password app. the 1Password extension fills and submits, and KERNEL stores no login values. it supports only logins in the owner's own non-shared vault, not shared-vault items or passkeys.
@@ -406,7 +410,7 @@ every new credential follows one of two paths. use these names with the user. a 
 choose the path in this order:
 
 1. list the vault's items and reuse an existing credential for the site: a ready `kernel` credential, a ready `managed_auth` credential whose connection is for the site, a ready `1password` credential whose requested websites match, or a connected 1Password `credential_account` for a new `1password` credential.
-2. if no item matches but a managed auth connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (see [use them together](#use-them-together)) instead of asking the user to enter the login again.
+2. if no item matches but a hosted login agent connection for the site holds a saved KERNEL credential, create a `managed_auth` credential from it (see [use them together](#use-them-together)) instead of asking the user to enter the login again.
 3. otherwise ask the user where their login lives and wait for the answer. do not choose for them. for example: "is your example.com login saved in your own 1Password, or would you rather enter it in a secure KERNEL form?" state the non-shared-vault and no-passkey limits when offering 1Password.
 4. if 1Password is unavailable, the account can't be connected, the owner declines, or the login is in a shared vault or uses a passkey, tell the user and offer KERNEL-hosted collection. do not switch paths without asking. if the user wants neither, stop.
 
@@ -485,4 +489,4 @@ JSON
 
 an access request with an uncertain outcome stays blocked with no advertised operations. stop and tell the user; do not delete and recreate the item on your own to retry it. credentials backed by a developer-supplied 1Password access token are managed through the KERNEL api, not through the agent; never ask for or accept those secrets in chat.
 
-the 1Password credential provider used by managed auth connections (`--credential-provider`, `manage_credential_providers`) is a separate service-account integration. it is unrelated to 1Password brokered approval.
+the 1Password credential provider used by hosted login agent connections (`--credential-provider`, `manage_credential_providers`) is a separate service-account integration. it is unrelated to 1Password brokered approval.
