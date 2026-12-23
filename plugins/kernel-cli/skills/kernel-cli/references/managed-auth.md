@@ -2,7 +2,7 @@
 
 All commands live under `kernel auth connections`.
 
-These commands are for organizations that already use managed auth connections. If `kernel auth connections list` with no filters returns none, use fill from vault and a saved profile instead; creating one returns 403 `managed_auth_create_not_enabled`.
+These commands are for organizations that already use managed auth connections. For a site with no connection, use fill from vault and a saved profile by default. If creating one returns 403 `managed_auth_create_not_enabled`, switch to fill from vault and don't retry.
 
 A connection runs the login for you, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs with health checks and automatic reauthentication, which isn't guaranteed. Background reauth never waits for a person: it stops at an SMS or email code, a push approval, a passkey, an account choice, or a click-through prompt, and `can_reauth` means eligible to try, not success. Fill from vault plus a saved profile is still the base, and the agent falls back to fill when a login appears mid-run. A vault credential with `provider: "managed_auth"` and a `connection_id` lets fill reuse a connection's saved credential. See the `kernel-auth` skill.
 

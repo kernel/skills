@@ -29,7 +29,7 @@ if a dedicated integration can complete the task, use it and do not continue wit
 
 managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in when the agent needs them, and reuse the session with a profile. this is the default.
 
-managed auth connections work only for organizations that already use them. if `kernel auth connections list` with no filters returns none, don't create one: sign in with vault credentials and save the browser to a profile. creating one from an organization that hasn't used them returns 403 `managed_auth_create_not_enabled`; don't retry it.
+managed auth connections are for organizations that already use them. create one only if the user asks for a connection or already uses connections for other sites. `kernel auth connections list` covers one project, so an empty list doesn't settle that; default to vault credentials and a saved profile. if creating one returns 403 `managed_auth_create_not_enabled`, switch to vault credentials and don't retry.
 
 with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions in the background, with no guarantee. the two compose; see [use them together](#use-them-together).
 
@@ -95,7 +95,7 @@ the original task browser's transient page state does not move into the managed-
 
 1. scope resources to the intended KERNEL project and identify the canonical site, current hostname, target url, account context, and any task state needed after authentication.
 2. list every connection for the exact domain, following pagination. if none matches, inspect connections for the same profile and account before creating another: a site may redirect among sibling, tenant, or dedicated login hostnames. reuse a known connection id when the account context is unambiguous; do not assume arbitrary sibling subdomains belong to the same account.
-3. if no relevant connection exists and the organization has none at all, use [vault credentials](#vault-credentials) instead. if it already uses connections for other sites, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
+3. if no relevant connection exists, use [vault credentials](#vault-credentials) by default. if the user asks for a connection or already uses connections for other sites, create one with a concise, stable profile name. a request to perform a task that clearly requires the user's site account is consent to check authentication; do not ask a redundant preliminary question.
 4. if the connection is `AUTHENTICATED`, create a browser from its profile and verify by loading the target page. do not keep using an unprofiled task browser. a stale status or redirect to login requires reauthentication.
 5. if the selected browser operation requires authentication and no valid authenticated profile is available, call `login` once, expose the hosted url through the host's user-visible mid-turn message mechanism, and immediately wait for the login in the same turn. do not end the task or require the user to reply before waiting.
 6. continue waiting until `flow_status=SUCCESS` and `status=AUTHENTICATED`. if the flow expires, start a replacement flow, publish the new url mid-turn, and resume waiting.

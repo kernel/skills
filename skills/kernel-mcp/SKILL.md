@@ -59,7 +59,7 @@ use this only on sites and accounts the user is authorized to access.
 
 managed auth is vault, fill from vault and profiles: store credentials once in a vault, fill them in from your own session when a login appears, and save the browser to a profile so later runs start signed in. this is the default.
 
-managed auth connections work only for organizations that already use them. if `manage_auth_connections` `list` with no filters returns none, don't create one or open `open_auth_login` with `mode: "new_login"`: use fill from vault. creating one from an organization that hasn't used them returns 403 `managed_auth_create_not_enabled`; don't retry it. with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee.
+managed auth connections are for organizations that already use them. create one, or open `open_auth_login` with `mode: "new_login"`, only if the user asks for a connection or already uses connections for other sites. `manage_auth_connections` `list` covers one project, so an empty list doesn't settle that; default to fill from vault. if either call returns `managed_auth_create_not_enabled`, switch to fill from vault and don't retry. with an existing connection, KERNEL runs the login, saves the session to a profile, reports the connection's status, and tries to refresh eligible sessions between unattended runs, with no guarantee.
 
 | use fill from vault (the default) when | use an existing managed auth connection when |
 | --- | --- |
