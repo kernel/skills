@@ -1,7 +1,6 @@
 ---
 name: kernel-python-sdk
 description: Build and debug Python browser automation with the Kernel SDK, including browser lifecycle, server-side Playwright, CDP, profiles, proxies, and reliable cleanup.
-context: fork
 ---
 
 ## When to Use This Skill
@@ -245,6 +244,29 @@ async def run(ctx: kernel.KernelContext, payload: TaskInput):
             return response.result
         finally:
             await client.browsers.delete_by_id(browser.session_id)
+```
+
+## File I/O
+
+The browser runs in a remote VM: its downloads and file paths are on that VM, not on your machine.
+
+**Downloads.** Set a download folder over CDP before clicking, wait for the download to complete, then read the file with Kernel's file API:
+
+```python
+cdp = page.context.new_cdp_session(page)
+cdp.send("Browser.setDownloadBehavior", {"behavior": "allow", "downloadPath": "/tmp/downloads", "eventsEnabled": True})
+# click, wait for the Browser.downloadProgress event with state "completed", then:
+data = client.browsers.fs.read_file(browser.session_id, path="/tmp/downloads/<file name>").read()
+```
+
+**Uploads over 50 MB.** Playwright refuses to send them to a remote browser. Copy the file to the VM with Kernel's file API, then point the file input at that path over CDP:
+
+```python
+client.browsers.fs.write_file(browser.session_id, Path("big.bin"), path="/tmp/uploads/big.bin")
+cdp = page.context.new_cdp_session(page)
+root = cdp.send("DOM.getDocument")["root"]["nodeId"]
+node = cdp.send("DOM.querySelector", {"nodeId": root, "selector": "input[type=file]"})["nodeId"]
+cdp.send("DOM.setFileInputFiles", {"files": ["/tmp/uploads/big.bin"], "nodeId": node})
 ```
 
 ## Binary Results
