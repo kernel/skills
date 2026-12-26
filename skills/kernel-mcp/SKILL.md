@@ -65,7 +65,7 @@ hosted login agent connections (`manage_auth_connections`, `open_auth_login`) ar
 | --- | --- |
 | you're acting for a user, or a login shows up mid-task in the browser you're already driving | the job runs unattended, on a schedule, against the same accounts each time |
 | you can sign in when the site asks and save the session to a profile for later runs | the user wants to know whether the account is still signed in before a run starts |
-| you own navigation, submission, and recovery | the user wants KERNEL to check the session in the background and try to sign back in when it expires |
+| the login can happen in your current browser session, where you navigate, submit, and check the result | the user wants KERNEL to check the session in the background and try to sign back in when it expires |
 
 - fill from vault signs in on demand, in the current session: KERNEL writes stored values into fields you select, and you submit and verify. if the credential has a stored totp secret, `fill` generates the current code, so you can complete totp yourself.
 - you can sign in without the credential owner when the login needs only what the vault item holds: a username and password, an authenticator code from a stored secret, or a stored passkey (`arm_passkey`). challenge pages usually clear on their own in a browser created with `stealth: true`.
